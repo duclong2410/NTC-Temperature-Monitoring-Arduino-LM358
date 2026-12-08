@@ -1,4 +1,4 @@
-name: Arduino Uno compile
+name: Arduino Uno Compile & Math Checks
 
 on:
   push:
@@ -9,18 +9,32 @@ permissions:
   contents: read
 
 jobs:
-  compile:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Arduino CLI
         uses: arduino/setup-arduino-cli@v2
-      - name: Install Uno AVR core
+        with:
+          version: "1.6.0"
+
+      - name: Install pinned Arduino AVR core (1.8.8)
         run: |
           arduino-cli core update-index
-          arduino-cli core install arduino:avr
+          arduino-cli core install arduino:avr@1.8.8
+
       - name: Compile firmware for Arduino Uno R3
         run: arduino-cli compile --fqbn arduino:avr:uno firmware/ntc_temperature_monitor
-      - name: Validate formulas with Python
+
+      - name: Run Python mathematical verification suite
         run: python3 scripts/verify_math.py
+
+      - name: Verify three-point Steinhart-Hart calibration CLI
+        run: python3 scripts/calibrate_steinhart_hart.py data/calibration_points_from_report.csv
