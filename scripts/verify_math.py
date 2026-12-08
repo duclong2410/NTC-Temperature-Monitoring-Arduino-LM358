@@ -6,10 +6,13 @@ calibration solver, published CSV datasets, and firmware constant consistency. T
 not execute compiled Arduino AVR firmware on physical hardware.
 """
 import csv
+import io
 import math
 import re
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -20,6 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 from calibrate_steinhart_hart import (  # noqa: E402
     fit_steinhart_hart,
     load_calibration_points,
+    main as calibrate_main,
     sh_temp_c,
     solve_linear_3x3,
 )
@@ -243,6 +247,38 @@ class FormulaAndCalibrationTests(unittest.TestCase):
             abs_errors.append(abs(diff))
         self.assertAlmostEqual(sum(abs_errors) / len(abs_errors), 0.2, places=6)
         self.assertAlmostEqual(max(abs_errors), 0.3, places=6)
+
+    def test_malformed_csv_inputs_handled_cleanly_without_tracebacks(self):
+        malformed_cases = {
+            "truncated_missing_column": "temp_c,resistance_ohm\n8\n29,8395\n52,3345\n",
+            "empty_value": "temp_c,resistance_ohm\n8,\n29,8395\n52,3345\n",
+            "whitespace_only": "temp_c,resistance_ohm\n   ,21916\n29,8395\n52,3345\n",
+            "non_numeric": "temp_c,resistance_ohm\nabc,21916\n29,8395\n52,3345\n",
+            "missing_header": "t,r\n8,21916\n29,8395\n52,3345\n",
+            "extra_column": "temp_c,resistance_ohm\n8,21916,999\n29,8395\n52,3345\n",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, content in malformed_cases.items():
+                with self.subTest(case=label):
+                    bad_csv = Path(tmp) / f"{label}.csv"
+                    bad_csv.write_text(content, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        load_calibration_points(bad_csv)
+                    out_buf, err_buf = io.StringIO(), io.StringIO()
+                    with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                        exit_code = calibrate_main([str(bad_csv)])
+                    self.assertEqual(exit_code, 1)
+                    self.assertIn("ERROR:", err_buf.getvalue())
+                    self.assertNotIn("Traceback", err_buf.getvalue())
+
+        # Valid published CSV continues to exit cleanly with code 0
+        valid_csv = REPO_ROOT / "data" / "calibration_points_from_report.csv"
+        out_buf, err_buf = io.StringIO(), io.StringIO()
+        with redirect_stdout(out_buf), redirect_stderr(err_buf):
+            exit_code = calibrate_main([str(valid_csv)])
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(err_buf.getvalue(), "")
+        self.assertIn("const float SH_A =", out_buf.getvalue())
 
 
 if __name__ == "__main__":

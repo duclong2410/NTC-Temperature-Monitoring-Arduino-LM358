@@ -76,12 +76,37 @@ def fit_steinhart_hart(points):
 
 
 def load_calibration_points(file_path):
-    """Load (temp_c, resistance_ohm) rows from a CSV file."""
+    """Load and validate (temp_c, resistance_ohm) rows from a CSV file."""
     with Path(file_path).open("r", encoding="utf-8-sig", newline="") as fp:
         reader = csv.DictReader(fp)
         if not reader.fieldnames or not {"temp_c", "resistance_ohm"}.issubset(reader.fieldnames):
             raise ValueError("CSV must contain 'temp_c' and 'resistance_ohm' columns")
-        return [(float(row["temp_c"]), float(row["resistance_ohm"])) for row in reader]
+        points = []
+        for row_number, row in enumerate(reader, start=2):
+            extra = row.get(None)
+            if extra and any(cell.strip() for cell in extra if cell is not None):
+                raise ValueError(f"Row {row_number}: unexpected extra CSV columns")
+            raw_temp = row.get("temp_c")
+            raw_res = row.get("resistance_ohm")
+            if raw_temp is None or raw_res is None:
+                raise ValueError(
+                    f"Row {row_number}: missing required 'temp_c' or 'resistance_ohm' field"
+                )
+            temp_str = raw_temp.strip()
+            res_str = raw_res.strip()
+            if not temp_str or not res_str:
+                raise ValueError(
+                    f"Row {row_number}: empty 'temp_c' or 'resistance_ohm' field"
+                )
+            try:
+                temp_val = float(temp_str)
+                res_val = float(res_str)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Row {row_number}: invalid numeric value for 'temp_c' or 'resistance_ohm'"
+                ) from exc
+            points.append((temp_val, res_val))
+        return points
 
 
 def main(argv=None):
@@ -103,7 +128,7 @@ def main(argv=None):
             print(
                 f"R={resistance_ohm:10.1f} ohm | reference={temp_c:7.3f} C | fitted={computed:7.3f} C"
             )
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     return 0
