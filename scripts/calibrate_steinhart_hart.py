@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Fit Steinhart-Hart A/B/C from 3 (temperature C, resistance ohm) points.
+"""Fit Steinhart-Hart coefficients (A, B, C) from three (temp_c, resistance_ohm) points.
 
 Usage:
     python scripts/calibrate_steinhart_hart.py data/calibration_points_from_report.csv
 
-No third-party dependencies. Only for educational, 3-point calibration.
+Uses Python's standard library only (no third-party dependencies).
 """
 import csv
 import math
@@ -13,58 +13,96 @@ from pathlib import Path
 
 
 def solve_linear_3x3(matrix, values):
-    """Gaussian elimination with partial pivoting (3 equations / 3 unknowns)."""
-    a = [list(row) + [value] for row, value in zip(matrix, values)]
+    """Solve a 3x3 linear system using Gaussian elimination with partial pivoting."""
+    if len(matrix) != 3 or len(values) != 3 or any(len(row) != 3 for row in matrix):
+        raise ValueError("Expected a 3x3 linear system")
+    if any(not math.isfinite(x) for row in matrix for x in row) or any(
+        not math.isfinite(v) for v in values
+    ):
+        raise ValueError("Linear system contains non-finite values")
+
+    augmented = [list(row) + [value] for row, value in zip(matrix, values)]
     for column in range(3):
-        pivot = max(range(column, 3), key=lambda row: abs(a[row][column]))
-        if abs(a[pivot][column]) < 1e-18:
+        pivot = max(range(column, 3), key=lambda row: abs(augmented[row][column]))
+        if abs(augmented[pivot][column]) < 1e-18:
             raise ValueError("Singular or ill-conditioned three-point calibration")
-        a[column], a[pivot] = a[pivot], a[column]
-        scale = a[column][column]
+        augmented[column], augmented[pivot] = augmented[pivot], augmented[column]
+        scale = augmented[column][column]
         for k in range(column, 4):
-            a[column][k] /= scale
+            augmented[column][k] /= scale
         for row in range(3):
             if row == column:
                 continue
-            multiplier = a[row][column]
+            multiplier = augmented[row][column]
             for k in range(column, 4):
-                a[row][k] -= multiplier * a[column][k]
-    return [a[i][3] for i in range(3)]
+                augmented[row][k] -= multiplier * augmented[column][k]
+
+    solution = [augmented[i][3] for i in range(3)]
+    if any(not math.isfinite(x) for x in solution):
+        raise ValueError("Solved coefficients are non-finite")
+    return solution
 
 
 def sh_temp_c(r_ohm, a, b, c):
+    """Convert NTC resistance (Ohm) to temperature (deg C) via Steinhart-Hart."""
+    if not all(math.isfinite(v) for v in (r_ohm, a, b, c)):
+        raise ValueError("Resistance and coefficients must be finite")
+    if r_ohm <= 0.0:
+        raise ValueError("Resistance must be strictly positive")
     ln_r = math.log(r_ohm)
-    inv_kelvin = a + b * ln_r + c * ln_r ** 3
-    if inv_kelvin <= 0:
+    inv_kelvin = a + b * ln_r + c * (ln_r ** 3)
+    if not math.isfinite(inv_kelvin) or inv_kelvin <= 0.0:
         raise ValueError("Invalid inverse temperature; check coefficients")
     return 1.0 / inv_kelvin - 273.15
 
 
-def main():
-    if len(sys.argv) != 2:
+def fit_steinhart_hart(points):
+    """Fit exact Steinhart-Hart A, B, C coefficients to three (temp_c, resistance_ohm) pairs."""
+    if len(points) != 3:
+        raise ValueError("Expected exactly 3 calibration points")
+    for temp_c, resistance_ohm in points:
+        if not (math.isfinite(temp_c) and math.isfinite(resistance_ohm)):
+            raise ValueError("Calibration points must contain finite numeric values")
+        if resistance_ohm <= 0.0 or temp_c <= -273.15:
+            raise ValueError("Resistance must be positive; temperature must exceed -273.15 C")
+
+    resistances = [r for _, r in points]
+    if len(set(resistances)) != 3:
+        raise ValueError("Calibration resistances must be three distinct values")
+
+    matrix = [[1.0, math.log(r), math.log(r) ** 3] for _, r in points]
+    right_hand_side = [1.0 / (t + 273.15) for t, _ in points]
+    return solve_linear_3x3(matrix, right_hand_side)
+
+
+def load_calibration_points(file_path):
+    """Load (temp_c, resistance_ohm) rows from a CSV file."""
+    with Path(file_path).open("r", encoding="utf-8-sig", newline="") as fp:
+        reader = csv.DictReader(fp)
+        if not reader.fieldnames or not {"temp_c", "resistance_ohm"}.issubset(reader.fieldnames):
+            raise ValueError("CSV must contain 'temp_c' and 'resistance_ohm' columns")
+        return [(float(row["temp_c"]), float(row["resistance_ohm"])) for row in reader]
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
         print("Usage: python scripts/calibrate_steinhart_hart.py PATH_TO_3_POINTS.csv")
         return 2
 
-    file_path = Path(sys.argv[1])
     try:
-        with file_path.open("r", encoding="utf-8-sig", newline="") as fp:
-            reader = csv.DictReader(fp)
-            points = [(float(r["temp_c"]), float(r["resistance_ohm"])) for r in reader]
-        if len(points) != 3:
-            raise ValueError("Expected exactly 3 rows of data")
-        if any(r <= 0 or t <= -273.15 for t, r in points):
-            raise ValueError("Resistance must be positive; temperature above absolute zero")
-        matrix = [[1.0, math.log(r), math.log(r) ** 3] for t, r in points]
-        right = [1.0 / (t + 273.15) for t, r in points]
-        a, b, c = solve_linear_3x3(matrix, right)
-        print("Steinhart-Hart coefficients fitted to YOUR input points:")
-        print(f"SH_A = {a:.15g}f;")
-        print(f"SH_B = {b:.15g}f;")
-        print(f"SH_C = {c:.15g}f;")
-        print("\nFit check (not independent validation):")
-        for t, r in points:
-            computed = sh_temp_c(r, a, b, c)
-            print(f"R={r:10.1f} ohm | reference={t:7.3f} C | fitted={computed:7.3f} C")
+        points = load_calibration_points(args[0])
+        a, b, c = fit_steinhart_hart(points)
+        print("Steinhart-Hart coefficients fitted to input calibration points:")
+        print(f"const float SH_A = {a:.15g}f;")
+        print(f"const float SH_B = {b:.15g}f;")
+        print(f"const float SH_C = {c:.15g}f;")
+        print("\nIn-sample fit check (not independent validation):")
+        for temp_c, resistance_ohm in points:
+            computed = sh_temp_c(resistance_ohm, a, b, c)
+            print(
+                f"R={resistance_ohm:10.1f} ohm | reference={temp_c:7.3f} C | fitted={computed:7.3f} C"
+            )
     except (OSError, ValueError, KeyError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
