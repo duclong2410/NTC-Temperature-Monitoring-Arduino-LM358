@@ -6,7 +6,7 @@
 ![Python 3](https://img.shields.io/badge/Verification-Python%203%20stdlib-3776AB?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)
 
-An embedded analog-to-digital temperature measurement system built around an **NTC MF58 10 kΩ (β = 3950 K)** thermistor, an **LM358** dual op-amp signal-conditioning stage, an **Arduino Uno R3** 10-bit ADC, exponential moving average (**EMA**) smoothing, and **Steinhart–Hart** linearization. Includes compiled Arduino firmware, engineering schematics, pin-by-pin wiring verification, and zero-dependency Python calibration and numerical verification tools.
+An embedded analog-to-digital temperature measurement system built around an **NTC MF58 10 kΩ (β = 3950 K)** thermistor, an **LM358** dual op-amp signal-conditioning stage, an **Arduino Uno R3** 10-bit ADC, exponential moving average (**EMA**) smoothing, and **Steinhart–Hart** linearization. Includes build-ready Arduino firmware, engineering schematics, pin-by-pin wiring verification, and zero-dependency Python calibration and numerical verification tools.
 
 <p align="center">
   <img src="media/prototype.jpg" alt="Original Arduino Uno and LM358 NTC breadboard prototype" width="600">
@@ -150,7 +150,7 @@ The original physical prototype was evaluated against an **LM35** reference sens
 
 ## Automated Verification & Limitations
 
-- **Current Software Verification:** GitHub Actions (`.github/workflows/arduino-compile.yml`) compiles the firmware for `arduino:avr:uno` (`arduino:avr@1.8.8`), executes all **11 Python unit tests** in `scripts/verify_math.py` (divider, LM358 transfer, RC cutoff, EMA, Steinhart–Hart fitting, non-finite/singular input rejection, CSV consistency, and firmware-constant matching), and runs `calibrate_steinhart_hart.py` on the published CSV. These checks verify compilation and mathematical consistency—they do **not** execute compiled AVR code on physical hardware.
+- **Current Software Verification:** GitHub Actions (`.github/workflows/arduino-compile.yml`) compiles the firmware for `arduino:avr:uno` (`arduino:avr@1.8.8`), executes all **12 Python unit tests** in `scripts/verify_math.py` (divider, LM358 transfer, RC cutoff, EMA, Steinhart–Hart fitting, non-finite/singular/malformed-CSV input rejection, CSV consistency, and firmware-constant matching), and runs `calibrate_steinhart_hart.py` on the published CSV. These checks verify compilation and mathematical consistency—they do **not** execute compiled AVR code on physical hardware.
 - **Hardware & Calibration Limitations:**
   - **LM358 Output Swing:** The LM358 is not rail-to-rail (`VOH ≈ VCC − 1.5 V`); at `5 V` supply, outputs near `3.2 V` (`60 °C`) may approach saturation depending on load and chip tolerances.
   - **Nominal References:** USB `5 V` (`AVcc`) and `3.3 V` regulator tolerances directly impact uncalibrated readings; hardware calibration requires measuring actual rail voltages.
@@ -168,4 +168,4 @@ The original physical prototype was evaluated against an **LM35** reference sens
 
 ## License & Content Notice
 
-Newly authored source code, Python scripts, technical documentation, and vector diagrams are released under the [MIT License](LICENSE). Original prototype photographs and historical media attribution details are documented in [CONTENT_NOTICE.md](CONTENT_NOTICE.md).
+Newly authored source code, Python scripts, technical documentation, and vector diagrams are released under the [MIT License](LICENSE) to the extent the publishing author(s) have the legal right to license them. Original group prototype photographs, historical media attribution, and licensing scope details are documented in [CONTENT_NOTICE.md](CONTENT_NOTICE.md).

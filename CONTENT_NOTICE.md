@@ -2,7 +2,7 @@
 
 ## MIT-Licensed Original Material
 
-The [MIT License](LICENSE) applies to the newly authored code, scripts, build workflows, technical documentation, and vector diagrams created for this repository:
+The [MIT License](LICENSE) applies to the newly authored code, scripts, build workflows, technical documentation, and vector diagrams created for this repository to the extent the publishing author(s) have the legal right to license them:
 
 - `firmware/ntc_temperature_monitor/ntc_temperature_monitor.ino`
 - `scripts/calibrate_steinhart_hart.py` and `scripts/verify_math.py`
