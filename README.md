@@ -1,6 +1,6 @@
 # NTC Temperature Monitoring — Arduino Uno & LM358
 
-[![Arduino Uno Compile & Math Checks](https://github.com/tranduclong24102005-dot/NTC-Temperature-Monitoring-Arduino-LM358/actions/workflows/arduino-compile.yml/badge.svg)](https://github.com/tranduclong24102005-dot/NTC-Temperature-Monitoring-Arduino-LM358/actions/workflows/arduino-compile.yml)
+[![Arduino Uno Compile & Math Checks](https://github.com/duclong2410/NTC-Temperature-Monitoring-Arduino-LM358/actions/workflows/arduino-compile.yml/badge.svg)](https://github.com/duclong2410/NTC-Temperature-Monitoring-Arduino-LM358/actions/workflows/arduino-compile.yml)
 ![Arduino Uno](https://img.shields.io/badge/Arduino-Uno%20R3%20%28AVR%29-00979D?style=flat-square)
 ![Analog](https://img.shields.io/badge/Analog-LM358%20%2B%20NTC%2010k-1D4ED8?style=flat-square)
 ![Python 3](https://img.shields.io/badge/Verification-Python%203%20stdlib-3776AB?style=flat-square)
@@ -88,7 +88,7 @@ See [hardware/WIRING.md](hardware/WIRING.md) for the complete LM358 DIP-8 pinout
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/tranduclong24102005-dot/NTC-Temperature-Monitoring-Arduino-LM358.git
+git clone https://github.com/duclong2410/NTC-Temperature-Monitoring-Arduino-LM358.git
 cd NTC-Temperature-Monitoring-Arduino-LM358
 ```
 
